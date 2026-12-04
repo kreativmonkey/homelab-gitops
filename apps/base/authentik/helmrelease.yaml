@@ -78,6 +78,7 @@ spec:
         - authentik-vikunja-blueprint
         - authentik-ainsel-blueprint
         - authentik-omni-blueprint
+        - authentik-openbao-blueprint
         - authentik-crowdsec-blueprint
         - authentik-outpost-cleanup-blueprint
         - authentik-hubble-blueprint
@@ -201,6 +202,9 @@ spec:
             optional: true
         - secretRef:
             name: authentik-oidc-client-secrets-omni
+            optional: true
+        - secretRef:
+            name: authentik-oidc-client-secrets-openbao
             optional: true
         - secretRef:
             name: authentik-oidc-client-secrets-crowdsec
