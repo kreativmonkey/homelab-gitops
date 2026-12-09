@@ -107,6 +107,8 @@ spec:
             increase(velero_backup_failure_total[1h]) > 0
             or
             increase(velero_backup_partial_failure_total[1h]) > 0
+            or
+            increase(velero_backup_validation_failure_total[1h]) > 0
           for: 5m
           labels:
             severity: warning
@@ -114,7 +116,7 @@ spec:
             homelab_owner: platform
           annotations:
             summary: "Velero-Backup fehlerhaft: {{ $labels.schedule }}"
-            description: "In der letzten Stunde ist ein Velero-Backup fehlgeschlagen oder nur teilweise gelungen."
+            description: "In der letzten Stunde ist ein Velero-Backup bei der Validierung oder Ausführung fehlgeschlagen oder nur teilweise gelungen."
             runbook_url: "https://git.f4mily.net/homelab/gitops-homelab/blob/main/docs/runbooks/velero-backup.md"
 
         - alert: VeleroBackupNeverSucceeded
