@@ -48,12 +48,16 @@ Eine einzige Regel gruppiert alles per Verzeichnis: `groupName: {{parentDir}}`.
 Ein neues App-Verzeichnis braucht **keine** Renovate-Konfiguration — Chart,
 Images und Marker desselben Verzeichnisses landen automatisch im selben PR.
 Damit sind Lockstep-Kopplungen (Nextcloud Chart+occ-Images, Teslamate
-App+Grafana, Immich server+ML, SparkyFitness Chart-Tag+Images)
+App+Grafana, Immich server+ML)
 ohne Extra-Regeln erfüllt. Major-Updates trennt Renovate weiterhin ab
 (`update <app> (major)`).
 
 Ausnahmen (explizite Regeln, stehen nach der Gruppenregel und gewinnen):
 
+- **SparkyFitness**: Das GitRepository-Chart-Tag bleibt auf `v1.12.1`, solange
+  die Images aus PR #2019 aktiv sind. Chart `v1.13.1` prüft `/api/health/ready`.
+  Dieser Endpunkt fehlt im gepinnten Server-Image. Chart- und Image-Upgrade
+  gemeinsam prüfen und danach die Ausnahme entfernen.
 - **Talos** (`siderolabs/talos`): eigene Gruppe `talos linux`. Merge -> omni-sync
   synct das Omni-Template -> Omni rollt Talos Node fuer Node aus.
 - **Kubernetes** (`ghcr.io/siderolabs/kubelet`): eigene Gruppe, `separateMultipleMinor`
