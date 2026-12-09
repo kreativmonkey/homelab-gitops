@@ -15,8 +15,10 @@ kubectl logs -n velero daemonset/node-agent --all-containers --tail=100
 velero backup get
 ```
 
-`PartiallyFailed` is a failed reliability outcome. Inspect its errors even when
-`velero_backup_failure_total` stays at zero:
+`FailedValidation` and `PartiallyFailed` have separate counters from
+`velero_backup_failure_total`. For `FailedValidation`, check the backup's
+`status.validationErrors` and the BackupStorageLocation's status. For
+`PartiallyFailed`, inspect the item errors and any PodVolumeBackups:
 
 ```bash
 velero backup describe <backup> --details
