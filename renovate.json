@@ -101,13 +101,21 @@
       "allowedVersions": "!/^(v)?1\\.14\\.2$/"
     },
     {
-      "description": "Ein PR pro App-Verzeichnis — Chart, Images und Marker desselben Verzeichnisses landen zusammen (Lockstep: nextcloud occ, teslamate grafana, immich server+ml, sparkyfitness, SUC ref+newTag)",
+      "description": "Ein PR pro App-Verzeichnis — Chart, Images und Marker desselben Verzeichnisses landen zusammen (Lockstep: nextcloud occ, teslamate grafana, immich server+ml, SUC ref+newTag)",
       "matchFileNames": [
         "apps/**",
         "infrastructure/**",
         "clusters/**"
       ],
       "groupName": "{{parentDir}}"
+    },
+    {
+      "description": "SparkyFitness: Chart und PR-2019-Images gemeinsam prüfen. Der Readiness-Endpunkt aus Chart v1.13.1 fehlt im gepinnten Server-Image.",
+      "matchManagers": ["flux"],
+      "matchDatasources": ["github-tags"],
+      "matchPackageNames": ["CodeWithCJ/SparkyFitness"],
+      "matchFileNames": ["apps/base/sparkyfitness/gitrepository.yaml"],
+      "enabled": false
     },
     {
       "description": "Talos-OS: eigene Gruppe; Merge -> omni-sync -> Omni rollt Node fuer Node aus (infrastructure/base/omni-sync)",
