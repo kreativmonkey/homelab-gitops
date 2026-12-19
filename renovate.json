@@ -147,11 +147,11 @@
       "allowedVersions": "/^17\\.\\d+-/"
     },
     {
-      "description": "CNPG vectorchord: Pin auf PG-16-Major",
+      "description": "CNPG vectorchord: Pin auf PG-18-Major",
       "matchPackageNames": [
         "ghcr.io/tensorchord/cloudnative-vectorchord"
       ],
-      "allowedVersions": "/^16\\.\\d+$/"
+      "allowedVersions": "/^18\\.\\d+$/"
     },
     {
       "description": "apache/tika: nur stabile 4-teilige numerische slim-Tags (kein -full/-alpha/-SNAPSHOT)",
