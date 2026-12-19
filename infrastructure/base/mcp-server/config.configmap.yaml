@@ -1,0 +1,11 @@
+# kubernetes-mcp-server >= v0.2.0 dropped CLI flags (--port, --read-only);
+# config is TOML only. No secrets here — auth is the ingress basic-auth.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-server-config
+  namespace: mcp-system
+data:
+  config.toml: |
+    port = "8080"
+    read_only = true

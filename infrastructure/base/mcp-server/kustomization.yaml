@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - rbac.yaml
   - hermes-cnpg-backup-rbac.yaml
+  - config.configmap.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml
