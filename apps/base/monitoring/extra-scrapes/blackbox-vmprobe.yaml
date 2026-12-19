@@ -21,7 +21,8 @@ spec:
         - https://git.f4mily.net
         - https://login.f4mily.net
         - https://home.f4mily.net
-        - https://immich.f4mily.net
+        # Probe app initialization rather than a static HTML response.
+        - https://immich.f4mily.net/api/server/config
         - https://jellyfin.f4mily.net
         - https://books.f4mily.net/api/health
         - https://paperless.f4mily.net
