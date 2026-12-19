@@ -117,12 +117,14 @@ spec:
 
         - name: immich
           group: media
-          url: https://immich.f4mily.net
+          # Root and ping can return 200 even when the app cannot initialize.
+          url: https://immich.f4mily.net/api/server/config
           interval: 60s
           client: *default-dns
           conditions:
              - "[STATUS] == 200"
              - "[RESPONSE_TIME] < 5000"
+             - "[BODY].isInitialized == true"
 
         - name: jellyfin
           group: media
@@ -510,12 +512,13 @@ spec:
 
         - name: immich
           group: external
-          url: https://immich.f4mily.net
+          url: https://immich.f4mily.net/api/server/config
           interval: 60s
           client: *external-dns
           conditions:
              - "[STATUS] == 200"
              - "[RESPONSE_TIME] < 5000"
+             - "[BODY].isInitialized == true"
 
         - name: jellyfin
           group: external

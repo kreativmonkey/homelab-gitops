@@ -2,6 +2,13 @@
 
 Health-Dashboard und Status-Seite für den Cluster.
 
+## Immich
+
+Interner und öffentlicher Check rufen `/api/server/config` ab und erwarten
+HTTP 200 sowie `isInitialized: true`. Startseite und Ping können weiterhin
+antworten, obwohl dieser Aufruf hängt. Die interne Blackbox-Prüfung nutzt
+denselben Pfad für den bestehenden Endpoint-Down-Alarm.
+
 ## Deployment Strategy
 
 Gatus nutzt `strategy: Recreate` statt RollingUpdate.
