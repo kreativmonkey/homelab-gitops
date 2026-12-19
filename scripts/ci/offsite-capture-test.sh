@@ -194,7 +194,26 @@ case "$1" in
   get) echo forgejo-1 ;;
   exec)
     shift 7
+    if [ "$1" = sh ]; then
+      probe=$(($(cat "$T/forgejo-probes" 2>/dev/null || echo 0) + 1))
+      echo "$probe" > "$T/forgejo-probes"
+      fixture=rw
+      if [ "$probe" = "${BAD_PROBE:-0}" ]; then
+        fixture="$BAD_MOUNT"
+      fi
+      case "$fixture" in
+        exec-failure) exit 1 ;;
+        missing) printf '/dev/sda /data-other ext4 rw,relatime 0 0\n' ;;
+        *) printf '/dev/sda /data ext4 %s,relatime 0 0\n' "$fixture" ;;
+      esac > "$T/forgejo-mounts"
+      if [ "$fixture" = unreadable ]; then
+        rm "$T/forgejo-mounts"
+      fi
+      command=$(printf '%s\n' "$3" | sed "s#/proc/mounts#$T/forgejo-mounts#g")
+      exec sh -c "$command"
+    fi
     test "$1" = tar && test "$2" = -C && test "$3" = / || exit 1
+    touch "$T/forgejo-tar"
     shift 3
     exec tar -C "$T/forgejo-source" "$@"
     ;;
@@ -203,6 +222,7 @@ STUB
 mkdir -p "$tmp/forgejo-source/data/gitea/"{repo-archive,packages}
 touch "$tmp/forgejo-source/data/gitea/"{repo-archive/generated,packages/durable}
 T="$tmp" PATH="$tmp/bin:$PATH" sh "$tmp/forgejo.sh"
+[ "$(cat "$tmp/forgejo-probes")" = 2 ]
 tar -tzf "$tmp/staging/forgejo-data.tar.gz" > "$tmp/forgejo-contents"
 grep -qx 'data/gitea/packages/durable' "$tmp/forgejo-contents"
 if grep -q 'data/gitea/repo-archive' "$tmp/forgejo-contents"; then
@@ -210,6 +230,25 @@ if grep -q 'data/gitea/repo-archive' "$tmp/forgejo-contents"; then
   exit 1
 fi
 echo "ok   Forgejo-Archivcache ausgelassen, Packages gesichert"
+
+for bad_probe in 1 2; do
+  for bad_mount in ro rw,ro rw,emergency_ro no-rw missing unreadable exec-failure; do
+    rm -f "$tmp/forgejo-probes" "$tmp/forgejo-tar" "$tmp/staging/forgejo-data.tar.gz"
+    if T="$tmp" PATH="$tmp/bin:$PATH" BAD_PROBE="$bad_probe" BAD_MOUNT="$bad_mount" \
+      sh "$tmp/forgejo.sh" > "$tmp/forgejo.log" 2>&1; then
+      echo "FAIL Forgejo: $bad_mount bei Mount-Prüfung $bad_probe akzeptiert"
+      exit 1
+    fi
+    [ "$(cat "$tmp/forgejo-probes")" = "$bad_probe" ]
+    if [ "$bad_probe" = 1 ]; then
+      [ ! -e "$tmp/forgejo-tar" ]
+    else
+      [ -e "$tmp/forgejo-tar" ]
+      [ -s "$tmp/staging/forgejo-data.tar.gz" ]
+    fi
+    echo "ok   Forgejo lehnt $bad_mount bei Mount-Prüfung $bad_probe ab"
+  done
+done
 
 # Verification: hash samples from the initial restore, download missing ones,
 # and keep verification failed if the hash of a reused sample is wrong.
