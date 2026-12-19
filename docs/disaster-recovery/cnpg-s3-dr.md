@@ -16,6 +16,11 @@ Flux path: `./infrastructure/overlays/main`
 - `ScheduledBackup` `homelab-postgres-daily`, `immich-postgres-daily`, and `dawarich-postgres-daily`
 - Retention: `30d` on object store
 
+- Archive per PG major: after an in-place major upgrade the `serverName` changes
+  (`immich-postgres-pg18` since 2026-12-19; PG16 archive under `immich-postgres`).
+  DR patches must point to the current one. See
+  [`runbooks/cnpg-major-upgrade.md`](../runbooks/cnpg-major-upgrade.md).
+
 Verify:
 
 ```bash
