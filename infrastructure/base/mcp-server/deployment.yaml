@@ -27,9 +27,8 @@ spec:
         - name: mcp-server
           image: quay.io/containers/kubernetes_mcp_server:v0.2.0
           args:
-            - --port
-            - "8080"
-            - --read-only
+            - --config
+            - /etc/kubernetes-mcp-server/config.toml
           ports:
             - containerPort: 8080
               name: http
@@ -59,3 +58,11 @@ spec:
             readOnlyRootFilesystem: true
             runAsUser: 65532
             runAsGroup: 65532
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kubernetes-mcp-server
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: mcp-server-config
