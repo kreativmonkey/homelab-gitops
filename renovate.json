@@ -140,6 +140,23 @@
       "allowedVersions": "/^18\\.\\d+$/"
     },
     {
+      "description": "CNPG-Operator unter 1.32 halten: 1.32 entfernt das in-tree barmanObjectStore (alle drei Cluster + DR-Overlay nutzen es) -> Backups/WAL-Archiv brechen. Erst nach Migration auf das Barman-Cloud-Plugin aufheben. Chart 0.30.0 = Operator 1.31.0 (verifiziert); 1.32 kommt erwartungsgemäß mit dem naechsten Chart-Minor.",
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/cloudnative-pg"
+      ],
+      "allowedVersions": "<1.32.0"
+    },
+    {
+      "description": "CNPG-Chart passend zum Operator-Pin (siehe Regel davor)",
+      "matchDatasources": [
+        "helm"
+      ],
+      "matchPackageNames": [
+        "cloudnative-pg"
+      ],
+      "allowedVersions": "<0.31.0"
+    },
+    {
       "description": "CNPG postgis: Pin auf PG-17-Major",
       "matchPackageNames": [
         "ghcr.io/cloudnative-pg/postgis"
@@ -257,7 +274,7 @@
       "matchUpdateTypes": [
         "minor"
       ],
-      "matchCurrentVersion": "/^0\\./",
+      "matchCurrentVersion": "/^v?0\\./",
       "automerge": false
     },
     {
