@@ -16,7 +16,8 @@ spec:
         destinationPath: s3://cnpg-backups/immich-postgres
         # Public WebPKI endpoint; CNPG verifies the normal system trust store.
         endpointURL: https://s3.nas.f4mily.net
-        serverName: immich-postgres
+        # PG18 archive since major upgrade (PG16 archive: serverName immich-postgres)
+        serverName: immich-postgres-pg18
         s3Credentials:
           accessKeyId:
             name: cnpg-barman-s3-credentials

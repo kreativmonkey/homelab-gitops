@@ -14,7 +14,9 @@ metadata:
 spec:
   description: "Immich PostgreSQL with VectorChord"
   # renovate: datasource=docker depName=ghcr.io/tensorchord/cloudnative-vectorchord versioning=loose
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16.15
+  # Major upgrade 16 -> 18 via CNPG offline in-place pg_upgrade (imageName change).
+  # Both images bookworm-based with vchord 1.1.1 (CNPG requires same OS distro).
+  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18.6
   # HA across the 3 Talos nodes; CNPG auto-creates a minAvailable:2 PDB at >=2
   # instances so node drains evict one replica at a time with failover.
   instances: 3
@@ -69,7 +71,9 @@ spec:
       destinationPath: s3://cnpg-backups/immich-postgres
       # Public WebPKI endpoint; CNPG verifies the normal system trust store.
       endpointURL: https://s3.nas.f4mily.net
-      serverName: immich-postgres
+      # Per-major archive: pg_upgrade resets System ID + timeline, so PG18 must not
+      # write into the PG16 archive (serverName immich-postgres, kept for reference).
+      serverName: immich-postgres-pg18
       s3Credentials:
         accessKeyId:
           name: cnpg-barman-s3-credentials
