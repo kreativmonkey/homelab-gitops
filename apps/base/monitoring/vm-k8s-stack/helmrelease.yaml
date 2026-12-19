@@ -242,10 +242,9 @@ spec:
           group_interval: 10m
           repeat_interval: 24h
           routes:
-            # Dead-Man's-Switch: Dieser Alert feuert permanent (vector(1)) und
-            # dient als Herzschlag Richtung Home Assistant. Bleibt er aus, laeuft
-            # dort ein Timer ab und HA alarmiert per Mobile-Push - unabhaengig von
-            # ntfy, dessen Funktionieren er ja gerade beweisen soll.
+            # Dead-Man's-Switch: Watchdog meldet eine erfolgreiche Abfrage mit
+            # aktuellen Scrape-Daten. Bleibt der Herzschlag aus, alarmiert Home
+            # Assistant nach Ablauf seines Timers per Mobile-Push.
             # Muss vor den severity-Routen stehen, sonst greift keine.
             - matchers:
                 - alertname="Watchdog"
