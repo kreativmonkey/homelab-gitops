@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: homer
-        image: b4bz/homer:v26.12.1
+        image: b4bz/homer:v26.12.2
         ports:
         - containerPort: 8080
           name: http
