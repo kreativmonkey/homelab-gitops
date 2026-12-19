@@ -27,6 +27,12 @@ Daily Restic snapshots are stored encrypted on the Hetzner Storage Box under
   backup; git writes objects before it moves refs, so a push in flight leaves
   at most an unreferenced object behind.
 
+Older Forgejo jobs could report success while ext4 showed
+`rw,...,emergency_ro`. Compare the archived `forgejo-data.tar.gz` size
+against earlier snapshots. Before restoring a suspiciously small snapshot
+to production, restore it in isolation and verify expected repositories,
+packages, attachments, and the matching database.
+
 The Nextcloud job now holds Nextcloud in maintenance mode only for the
 consistency-critical core: incremental object re-sync, `pg_dump`, and the
 app-state tar. The object prefetch (several hours on the first run) and the

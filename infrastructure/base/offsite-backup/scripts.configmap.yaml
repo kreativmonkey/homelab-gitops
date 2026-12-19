@@ -218,9 +218,29 @@ data:
       echo "FEHLER: erwartet genau einen Running forgejo-Pod, gefunden: ${count}"
       exit 1
     fi
+    # tar kann einen ext4-Mount auch mit emergency_ro noch lesen.
+    check_forgejo_mount() {
+      kubectl exec -n forgejo "${pods}" -c forgejo -- sh -c \
+        "awk -v mountpoint=/data '\$2 == mountpoint {
+          mounted=1
+          writable=0
+          count=split(\$4, options, \",\")
+          for (i=1; i<=count; i++) {
+            if (options[i] == \"rw\") writable=1
+            if (options[i] == \"ro\" || options[i] == \"emergency_ro\") readonly=1
+          }
+          if (!writable) readonly=1
+        }
+        END {
+          if (!mounted) { print \"FEHLER: Forgejo-Mount /data fehlt\" > \"/dev/stderr\"; exit 1 }
+          if (readonly) { print \"FEHLER: Forgejo-Mount /data ist nicht schreibbar\" > \"/dev/stderr\"; exit 1 }
+        }' /proc/mounts"
+    }
+    check_forgejo_mount
     # Forgejo erzeugt herunterladbare Repository-Archive bei Bedarf erneut.
     kubectl exec -n forgejo "${pods}" -c forgejo -- \
       tar -C / --exclude=data/gitea/repo-archive -czf - data > /staging/forgejo-data.tar.gz
+    check_forgejo_mount
 
   databases-dump.sh: |
     #!/bin/sh
