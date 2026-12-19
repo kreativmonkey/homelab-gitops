@@ -36,7 +36,7 @@ spec:
       enabled: true
     image:
       repository: ghcr.io/cloudnative-pg/cloudnative-pg
-      tag: "1.30.2"
+      tag: "1.31.0"
     serviceAccount:
       create: true
     crds:
