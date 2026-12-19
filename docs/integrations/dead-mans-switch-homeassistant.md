@@ -1,17 +1,14 @@
 # Dead-Man's-Switch → Home Assistant
 
-Die letzte Rückfallebene der Alerting-Pipeline. Jeder andere Alert setzt
-voraus, dass vmalert, Alertmanager, die ntfy-bridge **und** ntfy selbst
-laufen. Fällt diese Kette komplett aus, kommt schlicht nichts mehr an — und
-Stille sieht von außen aus wie "alles grün". Der Dead-Man's-Switch löst genau
-dieses Problem, indem er die Kette über einen permanent feuernden Alert und
-einen zweiten, clusterunabhängigen Signalweg absichert.
+Der Dead-Man's-Switch prüft den Weg vom Scrape über VictoriaMetrics und
+Alertmanager bis zu Home Assistant mit einem regelmässigen Herzschlag.
+ntfy und n8n liegen ausserhalb dieses Prüfpfads.
 
 ## Kette
 
 ```mermaid
 flowchart LR
-  VM[VMRule Watchdog<br/>expr: vector(1)]
+  VM["VMRule Watchdog<br/>max(max_over_time(up[5m])) == 1"]
   AM[Alertmanager<br/>Route alertname=Watchdog]
   HA[Home Assistant<br/>Webhook]
   Timer[timer.k8s_watchdog_herzschlag<br/>60 Min, restore: true]
@@ -24,9 +21,12 @@ flowchart LR
 ```
 
 - **VMRule** `apps/base/monitoring/rules/dead-mans-switch-vmrule.yaml`: Alert
-  `Watchdog`, `expr: vector(1)` — feuert **immer**, unabhängig von jeder echten
-  Metrik. `severity: none` hält ihn bewusst aus allen ntfy-Routen heraus, er
-  darf nur den Herzschlag auslösen, nicht dauerhaft pushen.
+  `Watchdog` feuert als einzelner Alert, wenn mindestens ein Scrape in den
+  letzten fünf Minuten erfolgreich war. `denyPartialResponse: ["true"]` verlangt
+  eine vollständige Antwort von vmselect. Bei einem Abfragefehler erneuert
+  vmalert den Alert in Alertmanager nicht. Nach Ablauf des zuletzt gemeldeten
+  Alerts enden auch die Webhooks. Der HA-Timer läuft ab der letzten Zustellung.
+  `severity: none` hält den Herzschlag aus den ntfy-Routen heraus.
 - **Alertmanager-Route**: erste Kind-Route unter der Root-Route,
   `matchers: [alertname="Watchdog"]` → Receiver `homeassistant-watchdog`,
   `group_wait: 0s`, `group_interval: 1m`, `repeat_interval: 5m`,
@@ -98,17 +98,11 @@ Timer läuft also weiter genau dort, wo er stand.
 
 ## Warum nicht über ntfy
 
-Ein Dead-Man's-Switch darf nicht denselben Weg benutzen, dessen Funktionieren
-er beweisen soll — sonst prüft er nur sich selbst. ntfy hängt an der
-ntfy-bridge, die wiederum im Cluster läuft; fiele der Cluster komplett aus,
-wäre auch dieser Prüfweg tot, ohne dass irgendjemand etwas merkt. Der
-Mobile-Push läuft stattdessen über Google/Apple-Push-Infrastruktur, komplett
-unabhängig vom Cluster und von ntfy.
-
-**Restrisiko:** Ist Home Assistant selbst down (oder sein Netzwerkpfad zum
-Cluster), greift der Switch ebenfalls nicht — er verlagert die
-Single-Point-of-Failure-Frage von "Cluster" auf "Cluster **und** HA", schließt
-sie aber nicht vollständig.
+Home Assistant alarmiert über die Mobile-Push-Infrastruktur von Google oder
+Apple. Dieser Weg bleibt bei einem Ausfall des Clusters verfügbar. ntfy und
+n8n liegen ausserhalb des Prüfpfads. Bricht die Netzwerkverbindung vom
+Cluster zu Home Assistant ab, läuft der Timer ebenfalls aus. Für den Push muss
+Home Assistant erreichbar sein und seine Push-Infrastruktur erreichen können.
 
 ## Testprozedur
 
@@ -121,7 +115,7 @@ Zerstörungsfrei, ohne auf den echten 5-Minuten-Zyklus zu warten:
    und eine `persistent_notification` mit ID `k8s_heartbeat_missing` erscheinen
    sofort.
 3. **Erholung passiert automatisch** durch den nächsten regulären Herzschlag —
-   spätestens nach 5 Minuten kommt der nächste Alertmanager-POST, startet den
+   beim nächsten Wiederholungsversand kommt der Alertmanager-POST, startet den
    Timer neu (idle→active), und `automation.k8s_watchdog_herzschlag_zuruck`
    löst die Entwarnung + Dismiss aus. Kein manueller Reset nötig, der Test
    heilt sich selbst.
@@ -140,15 +134,15 @@ kubectl -n monitoring run curl-test --rm -it --image=curlimages/curl -- \
 kubectl -n monitoring get vmalertmanager vm-am -o yaml | grep -A5 homeassistant-watchdog
 kubectl logs -n monitoring -l app.kubernetes.io/name=vmalertmanager --tail=100 | grep -i watchdog
 
-# Steht der Alert überhaupt permanent auf firing?
-kubectl -n monitoring exec deploy/vmalert-vm-k8s-stack-victoria-metrics-k8s-stack -c vmalert -- \
-  wget -qO- http://127.0.0.1:8080/api/v1/rules | grep -A5 '"name":"Watchdog"'
+# Liefert die Watchdog-Regel ein gesundes Ergebnis?
+kubectl get --raw /api/v1/namespaces/monitoring/services/vmalert-vm-k8s-stack-victoria-metrics-k8s-stack:8080/proxy/api/v1/rules | \
+  jq '.data.groups[].rules[] | select(.name == "Watchdog") | {state, health, lastError, lastEvaluation}'
 ```
 
 | Prüfschritt | Ergebnis erwartet | Wenn nicht |
 |---|---|---|
-| `vmalert`-Rules-API zeigt `Watchdog` als `firing`/`active` | ja, dauerhaft | vmalert selbst tot — höhere Ebene, siehe [monitoring-stack.md](../runbooks/monitoring-stack.md) |
-| Alertmanager-Logs zeigen POST an `homeassistant-webhook`-URL alle ~5 Min | ja | Secret `alertmanager-homeassistant-webhook` prüfen (`kubectl get secret -n monitoring alertmanager-homeassistant-webhook`), Route-Reihenfolge in der HelmRelease (muss vor den generischen severity-Routen stehen) |
+| `vmalert`-Rules-API zeigt `Watchdog` als `firing` ohne Evaluierungsfehler | ja, bei aktuellen Scrapes | Letzten Abfragefehler und Scrape-Daten prüfen. Siehe [monitoring-stack.md](../runbooks/monitoring-stack.md) |
+| HA-Timer wird etwa alle 5 Minuten zurückgesetzt | ja | Secret `alertmanager-homeassistant-webhook` prüfen (`kubectl get secret -n monitoring alertmanager-homeassistant-webhook`), Route-Reihenfolge in der HelmRelease (muss vor den generischen severity-Routen stehen) |
 | Direkter `curl -XPOST` vom Cluster-Pod erreicht HA | HTTP 200 | Netzwerkpfad Cluster → `192.168.10.25:8123` prüfen (Firewall, HA down, falsche `webhook_id`) |
 | HA-Automation `k8s_watchdog_herzschlag_empfangen` hat eine Trace | Trigger gefeuert | `local_only: true` blockt Requests von außerhalb des LAN — Cluster-Pod-IP muss als lokal gelten |
 
