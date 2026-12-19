@@ -90,7 +90,7 @@ spec:
   chart:
     spec:
       chart: nextcloud
-      version: "9.4.6"
+      version: "9.4.7"
       sourceRef:
         kind: HelmRepository
         name: nextcloud-repo
@@ -117,7 +117,7 @@ spec:
     # Pin the rebuilt image to roll out PHP 8.5.13 under the same Nextcloud tag.
     # renovate: datasource=docker depName=docker.io/library/nextcloud
     image:
-      tag: 35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+      tag: 35.0.4@sha256:5595ae2387a168ecb18f68deb26bd6d18da38e10da689a1b229cc74a231a40cc
       pullPolicy: IfNotPresent
     ingress:
       enabled: false
@@ -253,7 +253,7 @@ spec:
           emptyDir: {}
       extraInitContainers:
         - name: init-redis-session-ini
-          image: docker.io/library/nextcloud:35.0.3-apache
+          image: docker.io/library/nextcloud:35.0.4-apache
           imagePullPolicy: Always
           command: [touch, /usr/local/etc/php/conf.d/redis-session.ini]
           securityContext:
@@ -267,7 +267,7 @@ spec:
             - name: php-confd
               mountPath: /usr/local/etc/php/conf.d
         - name: occ-db-sync
-          image: docker.io/library/nextcloud:35.0.3-apache
+          image: docker.io/library/nextcloud:35.0.4-apache
           imagePullPolicy: Always
           securityContext:
             runAsUser: 1000
@@ -445,7 +445,7 @@ spec:
               echo "cleanup-mounts: done"
 
         - name: occ-oidc-setup
-          image: docker.io/library/nextcloud:35.0.3-apache
+          image: docker.io/library/nextcloud:35.0.4-apache
           imagePullPolicy: Always
           securityContext:
             runAsUser: 1000
@@ -516,7 +516,7 @@ spec:
               subPath: data
 
         - name: occ-collab-setup
-          image: docker.io/library/nextcloud:35.0.3-apache
+          image: docker.io/library/nextcloud:35.0.4-apache
           imagePullPolicy: Always
           securityContext:
             runAsUser: 1000
