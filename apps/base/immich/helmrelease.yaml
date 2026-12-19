@@ -112,6 +112,14 @@ spec:
           globalMounts:
             - path: /fotos
               subPath: Fotos
+        # v4: server expects a fast, ephemeral /cache (reverse-geocoding data
+        # first). Upstream: "data is ephemeral" → emptyDir on node-local disk,
+        # no iSCSI/NFS. Rebuilt on pod restart.
+        cache:
+          enabled: true
+          type: emptyDir
+          globalMounts:
+            - path: /cache
       ingress:
         main:
           enabled: false
