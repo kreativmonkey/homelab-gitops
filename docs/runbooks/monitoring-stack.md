@@ -13,7 +13,7 @@ kubectl get secret -n monitoring alertmanager-n8n-webhook
 kubectl get vmalertmanager -n monitoring vm-am -o yaml | grep -A2 updateStatus
 ```
 
-Fix: either create the secret (`apps/base/monitoring/notifications/alertmanager-n8n-webhook.secret.yaml.template`) and uncomment the `n8n-triage` route in `vm-k8s-stack/helmrelease.yaml`, or keep triage disabled (GitOps default) so only `n8n-remediation` (in-cluster URL, no extra secret) and ntfy routes apply.
+Restore the SOPS Secret from Git and check that its `token` key is mounted in Alertmanager. Keep the ntfy and Home Assistant receivers enabled.
 
 ## Checks
 
@@ -26,25 +26,12 @@ kubectl logs -n monitoring -l app.kubernetes.io/name=vmalertmanager --tail=50
 
 ## n8n Alert Triage (Telegram / LLM)
 
-VMAlert → Alertmanager receiver `n8n-triage` → `http://n8n-app.ai-ops.svc.cluster.local:5678/webhook/homelab-alert?webhookSecret=…`
+Alertmanager sends platform alerts to `http://n8n-app.ai-ops.svc.cluster.local:5678/webhook/homelab-alert`.
+Check **Cluster Triage** executions on `n8n.cluster.f4mily.net`. An HTTP success only confirms webhook acceptance.
 
-**Symptom:** ntfy kommt, aber n8n zeigt nur **Homelab GitOps Remediation** oder gar keine Triage-Executions.
-
-| Ursache | Fix |
-|---------|-----|
-| Secret-URL Pfad statt Query (`…/homelab-alert/SECRET`) | `just alertmanager-n8n-webhook-url` + Flux reconcile; AM-Pod neu starten |
-| Route `n8n-remediation` aktiv | Standard: deaktiviert — nur `n8n-triage` für `homelab/owner=platform` |
-| Workflow Credentials | Telegram + OpenAI in n8n UI (siehe `docs/integrations/alerting-n8n-telegram-triage.md`) |
-
-Test aus dem Cluster:
-
-```bash
-URL=$(kubectl get secret -n monitoring alertmanager-n8n-webhook -o jsonpath='{.data.url}' | base64 -d)
-kubectl exec -n monitoring deploy/vmalert-vm-k8s-stack-victoria-metrics-k8s-stack -- \
-  wget -qO- --post-data='{"status":"firing","alerts":[{"labels":{"alertname":"Test","severity":"critical","homelab/owner":"platform"}}]}' \
-  --header='Content-Type: application/json' "$URL"
-# Erwartung: {"message":"Workflow was started"}
-```
+- For 401/403, check the **Alertmanager Triage** Header Auth credential and the `token` key in `monitoring/alertmanager-n8n-webhook`.
+- For `access to env vars denied`, move authentication to the Webhook node. Keep Code-node environment access blocked.
+- Verify the last executed node and Telegram delivery separately. See the [triage guide](../integrations/alerting-n8n-telegram-triage.md).
 
 ## n8n CrashLoop / OOM GitOps remediation (opt-in)
 

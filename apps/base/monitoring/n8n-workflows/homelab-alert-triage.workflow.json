@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "homelab-alert",
+        "authentication": "headerAuth",
         "responseMode": "onReceived",
         "options": {}
       },
@@ -16,11 +17,17 @@
         0,
         300
       ],
-      "webhookId": "homelab-alert-webhook"
+      "webhookId": "homelab-alert-webhook",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "amTriageHeader01",
+          "name": "Alertmanager Triage"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const AUTO_FIX_ALLOWLIST = new Set(['NtfyBridgeDown','KubePodCrashLoopBackOff','KubePodOOMKilled','MonitoringVMAlertDown','MonitoringAlertmanagerDown']);\nconst whCreds = await this.getCredentials('httpHeaderAuth');\nconst expectedSecret = (whCreds && whCreds.value) || '';\nconst gotSecret = $input.first().json.params?.webhookSecret || $input.first().json.query?.webhookSecret || $input.first().json.headers?.['x-webhook-secret'] || '';\nif (expectedSecret && gotSecret !== expectedSecret) {\n  throw new Error('Invalid webhook secret');\n}\nconst body = $input.first().json.body ?? $input.first().json;\nconst alerts = body.alerts || [];\nconst first = alerts[0] || {};\nconst labels = { ...(body.commonLabels || {}), ...(first.labels || {}) };\nconst annotations = { ...(body.commonAnnotations || {}), ...(first.annotations || {}) };\nconst alertname = labels.alertname || body.groupLabels?.alertname || 'Unknown';\nconst autoTriage = labels['homelab/auto_triage'] === 'true' || labels['homelab_auto_remediate'] === 'true';\nconst allowAutoFix = autoTriage && AUTO_FIX_ALLOWLIST.has(alertname);\nreturn [{\n  json: {\n    status: body.status || 'firing',\n    alertname,\n    severity: labels.severity || 'warning',\n    namespace: labels.namespace || '',\n    instance: labels.instance || labels.pod || '',\n    cluster: labels.cluster || 'homelab',\n    owner: labels['homelab/owner'] || '',\n    autoTriage,\n    allowAutoFix,\n    runbookUrl: annotations.runbook_url || '',\n    summary: annotations.summary || '',\n    description: annotations.description || '',\n    alertCount: alerts.length,\n    fingerprint: first.fingerprint || '',\n    raw: body,\n  },\n}];"
+        "jsCode": "const AUTO_FIX_ALLOWLIST = new Set(['NtfyBridgeDown','KubePodCrashLoopBackOff','KubePodOOMKilled','MonitoringVMAlertDown','MonitoringAlertmanagerDown']);\nconst body = $input.first().json.body ?? $input.first().json;\nconst alerts = body.alerts || [];\nconst first = alerts[0] || {};\nconst labels = { ...(body.commonLabels || {}), ...(first.labels || {}) };\nconst annotations = { ...(body.commonAnnotations || {}), ...(first.annotations || {}) };\nconst alertname = labels.alertname || body.groupLabels?.alertname || 'Unknown';\nconst autoTriage = labels['homelab/auto_triage'] === 'true' || labels['homelab_auto_remediate'] === 'true';\nconst allowAutoFix = autoTriage && AUTO_FIX_ALLOWLIST.has(alertname);\nreturn [{\n  json: {\n    status: body.status || 'firing',\n    alertname,\n    severity: labels.severity || 'warning',\n    namespace: labels.namespace || '',\n    instance: labels.instance || labels.pod || '',\n    cluster: labels.cluster || 'homelab',\n    owner: labels['homelab/owner'] || '',\n    autoTriage,\n    allowAutoFix,\n    runbookUrl: annotations.runbook_url || '',\n    summary: annotations.summary || '',\n    description: annotations.description || '',\n    alertCount: alerts.length,\n    fingerprint: first.fingerprint || '',\n    raw: body,\n  },\n}];"
       },
       "id": "f8a1c2e0-1111-4a2b-9c3d-000000000002",
       "name": "Parse Alert",
@@ -29,13 +36,7 @@
       "position": [
         240,
         300
-      ],
-      "credentials": {
-        "webhook": {
-          "id": "CONFIGURE_ME",
-          "name": "Alertmanager Webhook Secret"
-        }
-      }
+      ]
     },
     {
       "parameters": {
