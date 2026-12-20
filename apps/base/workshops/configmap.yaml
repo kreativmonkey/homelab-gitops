@@ -4,7 +4,7 @@ metadata:
   name: workshops-nginx
   namespace: workshops
 data:
-  # nginx serves the git-sync working copy. `/git/current` is the symlink
+  # nginx serves the git-sync working copy. `/git/repo/current` is the symlink
   # git-sync atomically swaps on every new commit, so content updates are
   # picked up per-request without restarting nginx.
   default.conf: |
@@ -13,7 +13,7 @@ data:
         listen [::]:80;
         server_name _;
 
-        root /git/current;
+        root /git/repo/current;
         index index.html;
 
         # Static workshop sites: serve files / directory indexes, else 404.

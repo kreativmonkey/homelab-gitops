@@ -17,7 +17,8 @@ spec:
     spec:
       securityContext:
         # git-sync runs as uid/gid 65533; fsGroup makes the shared emptyDir
-        # group-writable so it can check out the repo there.
+        # group-writable. Let git-sync own the repo subdirectory because Git
+        # rejects the root-owned mount point as a repository.
         fsGroup: 65533
       initContainers:
         # One-time clone so nginx has content before it starts serving.
@@ -26,7 +27,7 @@ spec:
           args:
             - --repo=https://git.f4mily.net/kreativmonkey/workshops.git
             - --ref=main
-            - --root=/git
+            - --root=/git/repo
             - --link=current
             - --depth=1
             - --one-time
@@ -77,7 +78,7 @@ spec:
           args:
             - --repo=https://git.f4mily.net/kreativmonkey/workshops.git
             - --ref=main
-            - --root=/git
+            - --root=/git/repo
             - --link=current
             - --depth=1
             - --period=60s
