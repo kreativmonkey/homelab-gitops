@@ -49,9 +49,11 @@ der Vorlage würde individuelle Verbindungen und Einstellungen überschreiben.
 
 1. Im SOPS-Secret `monitoring/alertmanager-n8n-webhook` den Schlüssel `token` mit einem eigenen, zufällig erzeugten Token belegen. Das Secret liegt unter `apps/base/monitoring/notifications/`.
 2. Im selben n8n-Projekt wie der Workflow ein Credential vom Typ **Header Auth** mit dem Namen **Alertmanager Triage** anlegen. Als Header `Authorization` und als Wert `Bearer <Token>` mit einem Leerzeichen eintragen. Im Secret selbst steht nur das Token.
-3. Im Webhook-Node für `POST /webhook/homelab-alert` dieses Credential auswählen. Den Workflow veröffentlichen. Die Prüfung findet vor `Parse Alert` statt. `N8N_BLOCK_ENV_ACCESS_IN_NODE=true` beibehalten.
+3. Im Webhook-Node ab Version 2.3 für `POST /webhook/homelab-alert` dieses Credential auswählen. Den Workflow veröffentlichen. Die Prüfung findet vor `Parse Alert` statt. `N8N_BLOCK_ENV_ACCESS_IN_NODE=true` beibehalten.
 4. Via Flux die Alertmanager-Konfiguration ausrollen. Sie liest das Token aus `/etc/vm/secrets/alertmanager-n8n-webhook/token`. Bei Rotation beide Seiten gemeinsam aktualisieren.
 5. Die nächste reguläre Ausführung in n8n bis zum letzten Node prüfen. HTTP 200 bestätigt nur die Annahme. Der optionale Befehl `just n8n-test-triage-webhook` löst eine echte Testnachricht aus.
+
+Webhook 2.3 blendet den zur Anmeldung verwendeten Header in den Ausführungsdaten aus. Nach einem Wechsel von einer älteren Version das Token rotieren. Im produktiven Workflow erzeugt `Edit Fields` die gesamte JSON-Ausgabe mit `JSON.stringify`. Dadurch bleiben Anführungszeichen und Zeilenumbrüche der Modellantwort gültig.
 
 ## Workflow-Logik der Vorlage
 

@@ -12,7 +12,7 @@
       "id": "f8a1c2e0-1111-4a2b-9c3d-000000000001",
       "name": "Webhook Alertmanager",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
+      "typeVersion": 2.3,
       "position": [
         0,
         300
