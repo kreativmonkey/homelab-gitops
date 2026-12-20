@@ -89,7 +89,8 @@ spec:
             maxUnavailable: 1
           podMetadata:
             annotations:
-              backup.velero.io/backup-volumes: vm-data
+              # Velero opt-in requires exact pod volume names.
+              backup.velero.io/backup-volumes: vmstorage-db
           storage:
             volumeClaimTemplate:
               spec:
@@ -722,7 +723,8 @@ spec:
           allow_assign_grafana_admin: true
 
       podAnnotations:
-        backup.velero.io/backup-volumes: grafana-storage
+        # Velero opt-in requires exact pod volume names.
+        backup.velero.io/backup-volumes: storage
 
       # Der Datasource-Sidecar ist der EINZIGE Provisioning-Weg dieses Charts
       # (templates/grafana/datasource.yaml rendert nur mit aktiviertem
