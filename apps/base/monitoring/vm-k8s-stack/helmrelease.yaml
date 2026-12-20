@@ -321,8 +321,12 @@ spec:
                     credentials_file: /etc/vm/secrets/alertmanager-ntfy-credentials/token
           - name: n8n-triage
             webhook_configs:
-              - url_file: /etc/vm/secrets/alertmanager-n8n-webhook/url
+              - url: http://n8n-app.ai-ops.svc.cluster.local:5678/webhook/homelab-alert
                 send_resolved: true
+                http_config:
+                  authorization:
+                    type: Bearer
+                    credentials_file: /etc/vm/secrets/alertmanager-n8n-webhook/token
           - name: homeassistant-watchdog
             webhook_configs:
               - url_file: /etc/vm/secrets/alertmanager-homeassistant-webhook/url
