@@ -32,8 +32,7 @@ spec:
             - name: LISTEN_PORT
               value: "9849"
             - name: TRUENAS_TIMEOUT
-              # Bound the two sequential API calls so a full scrape (2x) stays
-              # well under the probe timeoutSeconds below.
+              # Bound each API request. Local probes never wait on scrapes.
               value: "8"
             - name: TRUENAS_URL
               valueFrom:
@@ -56,22 +55,19 @@ spec:
               readOnly: true
           livenessProbe:
             httpGet:
-              path: /metrics
+              path: /healthz
               port: metrics
             initialDelaySeconds: 10
             periodSeconds: 60
-            # The exporter is single-threaded and blocks on synchronous TrueNAS
-            # API calls per scrape; timeoutSeconds must exceed a full scrape
-            # (2 x TRUENAS_TIMEOUT) or the probe kills a healthy pod.
-            timeoutSeconds: 20
+            timeoutSeconds: 2
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /metrics
+              path: /readyz
               port: metrics
             initialDelaySeconds: 5
             periodSeconds: 30
-            timeoutSeconds: 20
+            timeoutSeconds: 2
             failureThreshold: 3
           resources:
             requests:

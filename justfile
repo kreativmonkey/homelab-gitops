@@ -16,8 +16,16 @@ help:
 # instead of waiting on the ~2min cluster bootstrap. Each stage below maps
 # 1:1 to a CI job (see .github/workflows/pr-validation.yaml).
 
-# Stage: Renovate dependency audit + YAML lint (no Docker required)
-ci-lint: renovate-audit lint
+# Stage: Renovate dependency audit, YAML lint and TrueNAS regression tests
+ci-lint: renovate-audit lint truenas-test
+
+# Exercise local probes and RAM notifications without contacting TrueNAS or ntfy.
+truenas-test:
+    python3 -B -m unittest discover -s scripts/monitoring -p 'test_truenas*.py'
+
+# Install the out-of-cluster TrueNAS timer after provisioning its publish-only token.
+truenas-watch-install host:
+    ./scripts/monitoring/install-truenas-watch.sh "{{host}}"
 
 # Stage: kustomize build + kubeconform schema check (no Docker required)
 kustomize-validate:

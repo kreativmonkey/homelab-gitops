@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v7.0.1
       - name: Install Nix
         uses: cachix/install-nix-action@v32.1.1
-      - name: Renovate audit + YAML lint
+      - name: Renovate audit, YAML lint and TrueNAS tests
         run: nix develop -c just ci-lint
 
   kustomize-validate:

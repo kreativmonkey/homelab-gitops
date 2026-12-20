@@ -1,5 +1,7 @@
 # Monitoring stack (VMAlert / Alertmanager)
 
+For direct NAS warnings and local exporter probes see [TrueNAS middleware memory](truenas-memory.md).
+
 ## Symptom
 
 `MonitoringVMAlertDown` or `MonitoringAlertmanagerDown`.
