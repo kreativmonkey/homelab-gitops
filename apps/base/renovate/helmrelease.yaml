@@ -17,7 +17,7 @@ spec:
   chart:
     spec:
       chart: renovate
-      version: "47.42.1"
+      version: "47.43.0"
       sourceRef:
         kind: HelmRepository
         name: renovate-repo
