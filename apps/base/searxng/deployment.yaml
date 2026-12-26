@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: bootstrap-config
-          image: docker.io/searxng/searxng:2026.12.22-3293be4ab
+          image: docker.io/searxng/searxng:2026.12.23-d8ac114e2
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -56,7 +56,7 @@ spec:
               readOnly: true
       containers:
         - name: searxng
-          image: docker.io/searxng/searxng:2026.12.22-3293be4ab
+          image: docker.io/searxng/searxng:2026.12.23-d8ac114e2
           imagePullPolicy: IfNotPresent
           env:
             - name: GRANIAN_HOST
