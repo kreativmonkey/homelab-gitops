@@ -25,6 +25,7 @@ resources:
   - blueprints/hister-oauth.configmap.yaml
   - blueprints/vikunja-oauth.configmap.yaml
   - blueprints/ainsel-oauth.configmap.yaml
+  - blueprints/mimir-oauth.configmap.yaml
   - blueprints/homelable-oauth.configmap.yaml
   - blueprints/omni-oauth.configmap.yaml
   - blueprints/openbao-oauth.configmap.yaml
