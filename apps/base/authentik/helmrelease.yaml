@@ -77,6 +77,7 @@ spec:
         - authentik-hister-blueprint
         - authentik-vikunja-blueprint
         - authentik-ainsel-blueprint
+        - authentik-mimir-blueprint
         - authentik-omni-blueprint
         - authentik-openbao-blueprint
         - authentik-crowdsec-blueprint
