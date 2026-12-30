@@ -308,6 +308,11 @@ spec:
                   key: password
             - name: NEXTCLOUD_PUBLIC_HOST
               value: nc.f4mily.net
+            # One-shot recovery for the 2026-12-29 Valkey outage. The marker
+            # is stored on the persistent config subPath; bump ID for a new
+            # explicitly reviewed incident recovery.
+            - name: NEXTCLOUD_RECOVERY_ID
+              value: valkey-20261229
           command:
             - /bin/sh
             - -ec
@@ -330,12 +335,66 @@ spec:
                   --database-user "${POSTGRES_USER}" \
                   --database-pass "${POSTGRES_PASSWORD}"
               fi
+              # Only the named incident can clear maintenance. Consume its
+              # persistent marker before turning maintenance off, including on
+              # a healthy start where maintenance was already disabled.
+              RECOVERY_DONE=0
+              RECOVERY_MARKER="config/.maintenance-recovery-${NEXTCLOUD_RECOVERY_ID}.consumed"
+              read_status() {
+                local status_json
+                status_json="$(php occ status --output=json 2>/dev/null)" || return 1
+                printf '%s' "${status_json}" | php -r '
+                  $s = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+                  if (!is_array($s) || ($s["installed"] ?? null) !== true ||
+                      !is_string($s["versionstring"] ?? null) ||
+                      !is_bool($s["maintenance"] ?? null) ||
+                      !is_bool($s["needsDbUpgrade"] ?? null)) {
+                    exit(1);
+                  }
+                  echo ($s["maintenance"] ? "maintenance" : "active"), "|",
+                       ($s["needsDbUpgrade"] ? "true" : "false"), "|",
+                       $s["versionstring"];
+                '
+              }
+              if [ -n "${NEXTCLOUD_RECOVERY_ID}" ] && [ -f config/config.php ] && \
+                 [ ! -e "${RECOVERY_MARKER}" ]; then
+                if ! RECOVERY_STATE="$(read_status)"; then
+                  echo "occ-db-sync: cannot verify status for ${NEXTCLOUD_RECOVERY_ID}"
+                  exit 1
+                fi
+                if [ "${RECOVERY_STATE}" = "maintenance|false|35.0.4" ]; then
+                  echo "occ-db-sync: checking Valkey before one-shot ${NEXTCLOUD_RECOVERY_ID} recovery"
+                  php -r '$redis = new Redis(); $redis->connect(getenv("REDIS_HOST"), (int)getenv("REDIS_HOST_PORT"), 3); if (!$redis->ping()) { exit(1); }'
+                  mkdir -m 0700 "${RECOVERY_MARKER}"
+                  if ! php occ maintenance:mode --off; then
+                    php occ maintenance:mode --on
+                    exit 1
+                  fi
+                  if ! php occ upgrade --no-interaction; then
+                    php occ maintenance:mode --on
+                    exit 1
+                  fi
+                  if ! RECOVERY_AFTER="$(read_status)" || [ "${RECOVERY_AFTER}" != "active|false|35.0.4" ]; then
+                    php occ maintenance:mode --on
+                    echo "occ-db-sync: recovery status verification failed; maintenance restored"
+                    exit 1
+                  fi
+                  RECOVERY_DONE=1
+                elif [ "${RECOVERY_STATE#maintenance|}" != "${RECOVERY_STATE}" ]; then
+                  echo "occ-db-sync: maintenance recovery is not eligible (${RECOVERY_STATE}); leaving maintenance enabled"
+                  exit 1
+                else
+                  mkdir -m 0700 "${RECOVERY_MARKER}"
+                  echo "occ-db-sync: consumed ${NEXTCLOUD_RECOVERY_ID}; no eligible maintenance recovery"
+                fi
+              fi
               # Complete a DB upgrade if code on the PVC was already updated.
               # Otherwise OIDC setup blocks the main container's entrypoint.
-              echo "occ-db-sync: checking database upgrade"
-              php occ upgrade --no-interaction
+              if [ "${RECOVERY_DONE}" != 1 ]; then
+                echo "occ-db-sync: checking database upgrade"
+                php occ upgrade --no-interaction
+              fi
               # Fast path: do not rewrite config.php on every pod start (Recreate = outage if this fails).
-              php occ maintenance:mode --off 2>/dev/null || true
               if php occ status 2>/dev/null | grep -q 'installed: true'; then
                 echo "occ-db-sync: healthy install, skipping config rewrite"
                 exit 0
@@ -372,7 +431,6 @@ spec:
                 echo "occ-db-sync: running one-time MIME type repair (expensive)"
                 php occ maintenance:repair --include-expensive --no-interaction && touch "${MARKER}" || true
               fi
-              php occ maintenance:mode --off 2>/dev/null || true
               php occ status 2>/dev/null || true
           volumeMounts:
             - name: nextcloud-main

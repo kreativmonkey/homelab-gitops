@@ -61,8 +61,12 @@ image-scan:
 security-scan:
     ./scripts/ci/security-scan.sh
 
+# Exercise the init script with stubbed occ and Valkey and the PHP status parser.
+nextcloud-maintenance-recovery-test:
+    bash scripts/ci/nextcloud-maintenance-recovery-test.sh
+
 # Regression: offsite captures retry failed pod operations (stubbed kubectl)
-offsite-capture-test:
+offsite-capture-test: nextcloud-maintenance-recovery-test
     ./scripts/ci/offsite-capture-test.sh
     ./scripts/ci/immich-dump-retry-test.sh
     ./scripts/ci/offsite-restic-probe-test.sh
