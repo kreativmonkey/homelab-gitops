@@ -29,6 +29,24 @@ kubectl get helmrelease -n nextcloud nextcloud
 | iSCSI / config read-only | Treat as filesystem incident; do not test writes or run `fsck` while mounted |
 | Flux Ready but pod crash looping | `disableWait: true` on HelmRelease — check pod, not only HelmRelease status |
 
+## One-shot recovery after Redis/Valkey outage
+
+`occ-db-sync` has an incident-specific recovery ID in the HelmRelease. It
+recovers only when `occ status --output=json` parses with PHP's
+`JSON_THROW_ON_ERROR`, reports installed version `35.0.4`, maintenance enabled,
+and `needsDbUpgrade: false`, and a Redis `PING` succeeds. It atomically writes a
+consumed marker to the persistent `config` subPath before disabling maintenance,
+then checks `occ upgrade` and the final status. On upgrade or verification
+failure it restores maintenance and exits failed. When maintenance is already
+disabled, the first healthy start consumes the marker before normal upgrade
+handling. Pending upgrades or mismatched versions never trigger maintenance
+release; ordinary starts never disable maintenance.
+
+For a new incident, diagnose the cause first and review a new recovery ID in
+Git. Do not remove the consumed marker or reuse an incident ID to clear manual
+maintenance. Verify the pod, maintenance state, and a fresh offsite backup after
+recovery.
+
 ## iSCSI filesystem is read-only
 
 `Read-only file system` or alert `IScsiEmergencyReadOnly` means kernel protected

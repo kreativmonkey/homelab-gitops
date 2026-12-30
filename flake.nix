@@ -19,6 +19,7 @@
         kubernetes-helm
         kind
         python3
+        php
         talosctl
         yq-go
         fluxcd
