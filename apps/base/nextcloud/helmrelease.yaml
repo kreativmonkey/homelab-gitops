@@ -49,6 +49,25 @@ spec:
                 path: /spec/template/spec/containers/0/readinessProbe/httpGet/path
                 value: /index.php/login?direct=1
           - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: nextcloud
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: nextcloud
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: nextcloud
+                        volumeMounts:
+                          - name: nextcloud-main
+                            mountPath: /var/www/html/custom_apps
+                            subPath: html/custom_apps
+          - target:
               group: batch
               version: v1
               kind: CronJob
@@ -77,6 +96,27 @@ spec:
               - op: add
                 path: /metadata/labels/homelab.f4mily.net~1max-age-hours
                 value: "1"
+          - target:
+              group: batch
+              version: v1
+              kind: CronJob
+              name: nextcloud-cron
+            patch: |
+              apiVersion: batch/v1
+              kind: CronJob
+              metadata:
+                name: nextcloud-cron
+              spec:
+                jobTemplate:
+                  spec:
+                    template:
+                      spec:
+                        containers:
+                          - name: nextcloud-cron
+                            volumeMounts:
+                              - name: nextcloud-main
+                                mountPath: /var/www/html/custom_apps
+                                subPath: html/custom_apps
   install:
     disableWait: true
     remediation:
