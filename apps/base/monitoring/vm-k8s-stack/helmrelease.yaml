@@ -265,6 +265,7 @@ spec:
               receiver: ntfy-emergency
               repeat_interval: 3h
             # Blackbox EndpointDown: notify per endpoint, not as one bundled list.
+            # VMRule waits 20m for a continuous outage. Skip the extra 2m on both routes.
             # The root group_by lacks `instance`, so every simultaneously-failing probe
             # otherwise collapses into a single ntfy message (whole blast radius instead of
             # the one URL that is down). These two routes mirror the platform fan-out below
@@ -273,11 +274,13 @@ spec:
             # does not fall through (which would re-send it with the bundled grouping).
             - matchers:
                 - alertname="EndpointDown"
+              group_wait: 0s
               group_by: ["alertname", "instance"]
               receiver: n8n-triage
               continue: true
             - matchers:
                 - alertname="EndpointDown"
+              group_wait: 0s
               group_by: ["alertname", "instance"]
               receiver: ntfy-monitoring
               repeat_interval: 6h

@@ -15,7 +15,7 @@ spec:
       rules:
         - alert: EndpointDown
           expr: probe_success == 0
-          for: 2m
+          for: 20m
           labels:
             severity: critical
             cluster: homelab
