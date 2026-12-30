@@ -106,12 +106,19 @@ spec:
               image: docker.io/alpine/k8s:1.38.0
               restartPolicy: Always
               command: ["/bin/sh", "/scripts/nextcloud-maintenance.sh"]
+              env:
+                - name: JOB_UID
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.labels['batch.kubernetes.io/controller-uid']
               volumeMounts:
                 - name: scripts
                   mountPath: /scripts
                   readOnly: true
                 - name: work
                   mountPath: /work
+                - name: staging
+                  mountPath: /staging
             - name: wait-maintenance
               image: docker.io/rclone/rclone:1.76.1
               command:

@@ -351,19 +351,30 @@ data:
     }
 
     current_mode() {
-      mode="$(occ config:system:get maintenance 2>/dev/null \
-        | tail -n 1 | tr -d '[:space:]')"
-      # Fehlt der Key ganz, ist der Wartungsmodus aus.
-      [ -n "${mode}" ] || mode=false
+      output="$(occ config:system:get maintenance --default-value=false 2>/dev/null)" || return 1
+      mode="$(printf '%s\n' "${output}" | tail -n 1 | tr -d '[:space:]')"
+      case "${mode}" in
+        true|false) ;;
+        *) return 1 ;;
+      esac
       printf '%s' "${mode}"
     }
+
+    job_uid="${JOB_UID:-}"
+    case "${job_uid}" in
+      ''|*[!a-f0-9-]*)
+        echo "FEHLER: ungueltige Job-UID; Wartungsmodus bleibt unveraendert"
+        owner_marker=
+        ;;
+      *) owner_marker="/staging/.maintenance-owned-${job_uid}" ;;
+    esac
 
     # $1 = on|off, $2 = erwarteter Zustand (true|false)
     set_mode() {
       attempt=1
       while [ "${attempt}" -le 5 ]; do
         occ maintenance:mode "--$1" >/dev/null 2>&1
-        if [ "$(current_mode)" = "$2" ]; then
+        if mode="$(current_mode)" && [ "${mode}" = "$2" ]; then
           return 0
         fi
         echo "maintenance:mode --$1 nicht bestaetigt (Versuch ${attempt}/5)"
@@ -376,7 +387,31 @@ data:
     # Idempotent: laeuft aus dem Normalfluss UND aus dem TERM-Handler.
     release() {
       [ -f /work/maintenance-off ] && return 0
-      if set_mode off false; then
+      # Nur eine verifizierte Aktivierung dieses Sidecars darf freigegeben
+      # werden. Vorhandener Wartungsmodus gehoert moeglicherweise einem Operator.
+      [ -f "${owner_marker:-}" ] || return 0
+      if ! mode="$(current_mode)"; then
+        touch /work/maintenance-off.failed
+        echo "FEHLER: Wartungsmodus vor Freigabe nicht lesbar"
+        return 1
+      fi
+      if [ "${mode}" = false ]; then
+        if ! rm -f "${owner_marker}"; then
+          touch /work/maintenance-off.failed
+          echo "FEHLER: Ownership-Marker konnte nicht entfernt werden"
+          return 1
+        fi
+        rm -f /work/maintenance-off.failed
+        touch /work/maintenance-off
+        echo "Wartungsmodus bereits aus und verifiziert"
+        return 0
+      fi
+      if [ "${mode}" = true ] && set_mode off false; then
+        if ! rm -f "${owner_marker}"; then
+          touch /work/maintenance-off.failed
+          echo "FEHLER: Ownership-Marker konnte nicht entfernt werden"
+          return 1
+        fi
         rm -f /work/maintenance-off.failed
         touch /work/maintenance-off
         echo "Wartungsmodus freigegeben und verifiziert"
@@ -387,7 +422,69 @@ data:
       return 1
     }
 
-    trap 'release; exit 0' TERM INT
+    on_signal() {
+      release || exit 1
+      [ -f /work/maintenance-failed ] && exit 1
+      exit 0
+    }
+    trap 'on_signal' TERM INT
+
+    if [ -z "${owner_marker:-}" ]; then
+      touch /work/maintenance-state.failed /work/maintenance-failed
+      idle
+    fi
+
+    # A completed capture needs no pod preflight on sidecar restart. Confirm
+    # state before releasing; absent ownership can never disable maintenance.
+    if [ -f /work/maintenance-off ]; then
+      if ! rm -f "${owner_marker}"; then
+        echo "FEHLER: Ownership-Marker nach Freigabe nicht entfernbar"
+        touch /work/maintenance-off.failed /work/maintenance-failed
+        idle
+      fi
+      idle
+    fi
+    if [ -f /work/capture-complete ]; then
+      if [ -f "${owner_marker}" ]; then
+        echo "Capture abgeschlossen, gebe eigenen Wartungsmodus frei"
+        until release; do sleep 10; done
+      else
+        if ! mode="$(current_mode)"; then
+          echo "FEHLER: Wartungsmodus nach Capture nicht lesbar; keine Aenderung"
+          touch /work/maintenance-state.failed /work/maintenance-failed
+          idle
+        fi
+        if [ "${mode}" = false ]; then
+          rm -f /work/maintenance-off.failed
+          touch /work/maintenance-off
+          echo "Wartungsmodus bereits aus und verifiziert"
+        else
+          echo "FEHLER: Capture abgeschlossen, fremder Wartungsmodus bleibt aktiv"
+          touch /work/maintenance-preexisting.failed /work/maintenance-failed
+          idle
+        fi
+      fi
+      idle
+    fi
+
+    # A replacement Pod in the same Job sees the PVC marker. If maintenance
+    # is still on, resume the capture gate and wait for its completion marker.
+    if [ -f "${owner_marker}" ]; then
+      if ! mode="$(current_mode)"; then
+        echo "FEHLER: Wartungsmodus bei Job-Recovery nicht lesbar; keine Aenderung"
+        touch /work/maintenance-state.failed /work/maintenance-failed
+        idle
+      fi
+      if [ "${mode}" = true ]; then
+        touch /work/maintenance-ready
+        echo "Aktiven Wartungsmodus dieses Jobs uebernommen"
+        while [ ! -f /work/capture-complete ]; do
+          sleep 5
+        done
+        until release; do sleep 10; done
+        idle
+      fi
+    fi
 
     # Preflight: das Nextcloud-Config-Verzeichnis muss beschreibbar sein,
     # sonst scheitert `occ maintenance:mode --on` still und der Job haengt
@@ -416,21 +513,36 @@ data:
       idle
     fi
 
-    # Sidecar-Neustart nach dem kritischen Teil darf den Wartungsmodus nicht
-    # erneut setzen -- dann nur noch freigeben.
-    if [ -f /work/capture-complete ]; then
-      echo "Neustart nach Capture-Phase, setze Wartungsmodus nicht erneut"
-      until release; do sleep 10; done
+    # OCC errors are not equivalent to a missing key (maintenance=false).
+    # Refuse to alter a state we cannot read, and never take over an existing
+    # maintenance window owned by an operator or another job.
+    if ! mode="$(current_mode)"; then
+      echo "FEHLER: Wartungsmodus konnte nicht gelesen werden; keine Aenderung"
+      touch /work/maintenance-state.failed
+      touch /work/maintenance-failed
+      idle
+    fi
+    if [ "${mode}" != false ] && [ ! -f "${owner_marker}" ]; then
+      echo "FEHLER: Wartungsmodus bereits aktiv; Freigabe nicht uebernommen"
+      touch /work/maintenance-preexisting.failed
+      touch /work/maintenance-failed
       idle
     fi
 
+    # Claim ownership on the PVC before issuing --on so TERM or a lost
+    # response after the change can still release it.
+    if ! touch "${owner_marker}"; then
+      echo "FEHLER: Ownership-Marker auf Staging-PVC nicht schreibbar"
+      touch /work/maintenance-state.failed /work/maintenance-failed
+      idle
+    fi
     if set_mode on true; then
       touch /work/maintenance-ready
       echo "Wartungsmodus aktiv und verifiziert"
     else
       echo "FEHLER: Wartungsmodus konnte nicht aktiviert werden"
       touch /work/maintenance-failed
-      # Halb gesetzter Zustand ist moeglich -- in jedem Fall wieder freigeben.
+      # Only the just-claimed activation may be released here.
       release || true
       idle
     fi

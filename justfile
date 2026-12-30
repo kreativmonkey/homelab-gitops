@@ -68,6 +68,7 @@ nextcloud-maintenance-recovery-test:
 # Regression: offsite captures retry failed pod operations (stubbed kubectl)
 offsite-capture-test: nextcloud-maintenance-recovery-test
     ./scripts/ci/offsite-capture-test.sh
+    timeout 60 ./scripts/ci/nextcloud-maintenance-test.sh
     ./scripts/ci/immich-dump-retry-test.sh
     ./scripts/ci/offsite-restic-probe-test.sh
 
