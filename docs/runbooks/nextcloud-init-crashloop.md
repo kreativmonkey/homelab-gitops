@@ -47,6 +47,23 @@ Git. Do not remove the consumed marker or reuse an incident ID to clear manual
 maintenance. Verify the pod, maintenance state, and a fresh offsite backup after
 recovery.
 
+## `needsDbUpgrade` after an app update
+
+The three OCC init containers mount the PVC's `html` subPath, so their app
+directory is `/var/www/html/custom_apps` inside that mount. The chart's app
+container and CronJob originally mounted the separate PVC `custom_apps`
+subPath. An updater could therefore install newer Calendar/Mail files under
+`html/custom_apps` and update their DB versions, while the app container still
+loaded older files from `custom_apps`.
+
+The HelmRelease post-renderers now point both chart containers at
+`html/custom_apps`. Do not copy or delete app directories to reconcile this
+split. Inspect rendered Deployment and CronJob mounts with `just helm-render`;
+after rollout, verify `occ status` and installed app versions from the running
+app container. If the DB records a version newer than the visible code, keep
+maintenance enabled and resolve the app code/version mismatch before retrying
+`occ upgrade`.
+
 ## iSCSI filesystem is read-only
 
 `Read-only file system` or alert `IScsiEmergencyReadOnly` means kernel protected
