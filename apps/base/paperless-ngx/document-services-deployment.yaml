@@ -88,6 +88,11 @@ spec:
               memory: 256Mi
             limits:
               memory: 1Gi
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
           livenessProbe:
             tcpSocket:
               port: http

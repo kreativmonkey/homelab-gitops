@@ -39,6 +39,11 @@ spec:
               memory: 128Mi
             limits:
               memory: 512Mi
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
           readinessProbe:
             tcpSocket:
               port: http
